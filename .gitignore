@@ -12,3 +12,6 @@ wheels/
 # Tooling caches
 .nox/
 .ruff_cache/
+
+# macOS
+.DS_Store
