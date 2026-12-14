@@ -3,7 +3,8 @@ name = "docopt-typed"
 version = "0.1.2"
 description = "A lightweight helper around docopt-ng adding automatic type conversion"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "John Scillieri" }
 ]
@@ -15,7 +16,6 @@ keywords = ["docopt", "argparse", "argument", "parsing"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
@@ -23,17 +23,20 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
 ]
 
 [project.urls]
 Homepage = "https://github.com/johnscillieri/docopt-typed"
 Repository = "https://github.com/johnscillieri/docopt-typed"
 Issues = "https://github.com/johnscillieri/docopt-typed/issues"
-Changelog = "https://github.com/johnscillieri/docopt-typed"
+Changelog = "https://github.com/johnscillieri/docopt-typed/blob/main/CHANGELOG.md"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"] # first release with SPDX license expressions
 build-backend = "hatchling.build"
 
 [dependency-groups]
@@ -42,6 +45,7 @@ dev = [
     "nox-uv>=0.6.2",
     "pytest>=8.4.2",
     "ruff>=0.16.1",
+    "ty>=1.4.0",
 ]
 
 [tool.ruff]
