@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0 - 2026-12-13
+## 0.3.0 - 2026-12-13
+
+Includes everything planned for 0.2.0, which was never published.
 
 ### Added
 
