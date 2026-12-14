@@ -8,7 +8,7 @@ nox.options.default_venv_backend = "uv"
 
 
 @session(
-    python=["3.11", "3.12", "3.13", "3.14", "3.14t", "3.15"],
+    python=["3.11", "3.12", "3.13", "3.14", "3.14t", "3.15", "3.15t"],
 )
 def tests(session: nox.Session) -> None:
     """Run test suite with pytest."""
