@@ -77,7 +77,7 @@ wheels = [
 
 [[package]]
 name = "docopt-typed"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "docopt-ng" },

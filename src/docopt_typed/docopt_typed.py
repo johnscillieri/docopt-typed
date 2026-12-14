@@ -25,15 +25,21 @@ Examples:
 """
 
 
-def _to_bool(value: object) -> bool:
-    return value.lower() in ("true", "1", "yes", "on") if isinstance(value, str) else bool(value)
+def _to_bool(value: str) -> bool:
+    lowered = value.lower()
+    if lowered in ("true", "1", "yes", "on"):
+        return True
+    if lowered in ("false", "0", "no", "off"):
+        return False
+    msg = f"not a boolean: {value!r}"
+    raise ValueError(msg)
 
 
-def _to_none(_value: object) -> None:
+def _to_none(_value: str) -> None:
     return None
 
 
-_TYPE_MAP: dict[str, Callable[[Any], Any]] = {
+_TYPE_MAP: dict[str, Callable[[str], Any]] = {
     "int": int,
     "float": float,
     "bool": _to_bool,
@@ -45,7 +51,7 @@ _TYPE_MAP: dict[str, Callable[[Any], Any]] = {
     "json": json.loads,
     "dict": json.loads,
     "list": json.loads,
-    "bytes": lambda s: str(s).encode(),  # UTF-8 by default behavior of .encode()
+    "bytes": str.encode,  # UTF-8 by default behavior of .encode()
     "path": Path,
     "file": Path,
     "filepath": Path,
@@ -54,6 +60,9 @@ _TYPE_MAP: dict[str, Callable[[Any], Any]] = {
     "none": _to_none,
     "null": _to_none,  # alias for none
 }
+
+# The usage section as docopt-ng finds it: the line containing "usage:" and the indented lines after it
+_USAGE_SECTION = re.compile(r"^.*\busage:.*\n?(?:[ \t].*\n?)*", re.IGNORECASE | re.MULTILINE)
 
 
 # The signature mirrors `docopt.docopt` so this stays a drop-in replacement, which is why
@@ -67,48 +76,50 @@ def docopt_typed(
 ) -> ParsedOptions:
     """Parse command-line arguments using docopt-ng and automatically convert types
 
-    Supports: int, float, str, bool, None (as 'none' or 'null')
+    Values are converted according to the ``<type>`` or ``<name:type>`` hints in ``doc``. A
+    value that does not fit its type keeps its original string.
     """
     raw_args = docopt(doc, argv=argv, default_help=help, version=version, options_first=options_first)
 
+    args = ParsedOptions()
     for key, value in raw_args.items():
-        if value is None:
-            continue
-
-        # Try to infer type from docstring pattern (e.g., --speed=<int>)
-        converter = _infer_type_from_spec(key, doc)
-
-        if not converter:
-            continue
-
-        try:
-            raw_args[key] = converter(value)
-        except (ValueError, TypeError):
-            # If conversion fails, keep as string (fallback)
-            raw_args[key] = value
-
-    return raw_args
+        name, converter = _resolve_hint(key, doc)
+        # Alternatives such as `add <n:int>` and `scale <n:float>` share the name `<n>`, so
+        # don't let the one that wasn't given overwrite the one that was.
+        if args.get(name) in (None, []):
+            args[name] = _convert(value, converter) if converter else value
+    return args
 
 
-def _infer_type_from_spec(arg_key: str, doc: str) -> Callable[[Any], Any] | None:
-    """Extract the converter for the ``<type>`` syntax used in a docopt spec"""
-    # Match patterns like --speed=<int> or <speed:int>
-    # We look in the docstring for how arg_key was declared
-    # But since raw_args has keys like '--speed', we scan original doc string
-    #
-    # For each possible pattern in the docstring, look for <key:type>
-    # This is a simplified heuristic based on common docopt-ng usage
-    for pattern in [
-        rf"--{arg_key.lstrip('-')}=<(\w+)>",
-        rf"<{arg_key.lstrip('-')}:(\w+)>",
-        rf"--{arg_key.lstrip('-')}\s*=<(\w+)>",
-        rf"{arg_key.lstrip('-')}\s* <(\w+)>",
-    ]:
-        match = re.search(pattern, doc)
+def _convert(value: Any, converter: Callable[[str], Any]) -> Any:  # noqa: ANN401
+    """Convert a parsed string, or each string of a repeated argument"""
+    if isinstance(value, list):
+        return [_convert(item, converter) for item in value]
+    if not isinstance(value, str):  # flags, commands, counts, and arguments that were not given
+        return value
+    try:
+        return converter(value)
+    except (ValueError, TypeError):
+        return value
+
+
+def _resolve_hint(key: str, doc: str) -> tuple[str, Callable[[str], Any] | None]:
+    """Find the name to store an argument under and the converter for its type hint, if any"""
+    # A positional such as <speed:int> carries its own hint and is stored as <speed>.
+    own_hint = re.fullmatch(r"<([^<>:]+):(\w+)>", key)
+    if own_hint and (converter := _TYPE_MAP.get(own_hint[2].lower())):
+        return f"<{own_hint[1]}>", converter
+
+    # An option's hint is its argument, wherever that appears: --speed=<int> or --speed <mph:int>.
+    # A positional's hint follows its name in a description: INPUT_FILE <path>. In the usage
+    # section, whatever follows a positional is another positional.
+    text = doc if key.startswith("-") else _USAGE_SECTION.sub("\n", doc, count=1)
+    for separator in (r"[ \t]*=", r"[ \t]+"):
+        # The lookbehind stops -s from matching the end of --files.
+        match = re.search(rf"(?<![\w-]){re.escape(key)}{separator}<(?:[^<>:]+:)?(\w+)>", text)
         if match:
-            type_name = match.group(1).lower()
-            return _TYPE_MAP.get(type_name)
-    return None
+            return key, _TYPE_MAP.get(match[1].lower())
+    return key, None
 
 
 def _main() -> None:
