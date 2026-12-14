@@ -1,5 +1,9 @@
 """Test cases for docopt-typed wrapper"""
 
+from pathlib import Path
+
+import pytest
+
 from docopt_typed import docopt_typed
 
 
@@ -170,3 +174,96 @@ def test_attribute_access() -> None:
     assert count_val == 1.5, f"Expected count=1.5, got {count_val}"
 
     print("✓ Attribute access test passed\n")
+
+
+@pytest.mark.parametrize("value", ["true", "TRUE", "1", "yes", "on"])
+def test_true_spellings(value: str) -> None:
+    """Every documented spelling of true converts, in any case"""
+    assert docopt_typed("Usage: prog --flag=<bool>", ["--flag", value])["--flag"] is True
+
+
+@pytest.mark.parametrize("value", ["false", "FALSE", "0", "no", "off"])
+def test_false_spellings(value: str) -> None:
+    """Every documented spelling of false converts, in any case"""
+    assert docopt_typed("Usage: prog --flag=<bool>", ["--flag", value])["--flag"] is False
+
+
+@pytest.mark.parametrize(
+    ("type_name", "value"),
+    [("bool", "banana"), ("int", "1.5"), ("float", "fast"), ("json", "{bad")],
+)
+def test_failed_conversion_keeps_original_string(type_name: str, value: str) -> None:
+    """A value that does not fit its type is returned untouched"""
+    assert docopt_typed(f"Usage: prog --opt=<{type_name}>", ["--opt", value])["--opt"] == value
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        "Usage: prog --speed=<speed:int>",
+        "Usage: prog --speed=<mph:int>",
+        "Usage: prog [options]\n\nOptions:\n  --speed <mph:int>  Speed",
+        "Usage: prog [options]\n\nOptions:\n  -s, --speed=<mph:int>  Speed",
+    ],
+)
+def test_named_hint_on_option(doc: str) -> None:
+    """``<name:type>`` converts an option's value whatever the name is"""
+    assert docopt_typed(doc, ["--speed", "5"])["--speed"] == 5
+
+
+def test_named_hint_on_positional() -> None:
+    """``<name:type>`` converts a positional and is stored without the type"""
+    args = docopt_typed("Usage: prog <src:path> <count:int>", ["a.txt", "3"])
+
+    assert args == {"<src>": Path("a.txt"), "<count>": 3}
+    assert args.src == Path("a.txt")
+    assert args.count == 3
+
+
+def test_named_hint_with_unknown_type_is_untouched() -> None:
+    """A colon in a name that is not a type hint leaves the argument alone"""
+    assert docopt_typed("Usage: prog <host:port>", ["db:80"]) == {"<host:port>": "db:80"}
+
+
+@pytest.mark.parametrize(("argv", "expected"), [(["add", "0"], 0), (["scale", "1.5"], 1.5)])
+def test_same_name_with_different_types(argv: list[str], expected: float) -> None:
+    """Alternatives sharing a name do not overwrite the one that was given"""
+    args = docopt_typed("Usage:\n  prog add <n:int>\n  prog scale <n:float>", argv)
+
+    assert args["<n>"] == expected
+    assert type(args["<n>"]) is type(expected)
+
+
+def test_repeated_arguments_convert_each_value() -> None:
+    """Repeated options and positionals convert element by element"""
+    doc = """Usage: prog [--n=<int>]... [--name=<str>]... FILE...
+
+    Arguments:
+      FILE <path>  Input files
+    """
+    args = docopt_typed(doc, ["--n=1", "--n=two", "--name=a", "--name=b", "x", "y"])
+
+    assert args["--n"] == [1, "two"]
+    assert args["--name"] == ["a", "b"]
+    assert args["FILE"] == [Path("x"), Path("y")]
+
+
+def test_repeated_named_positional() -> None:
+    """``<name:type>...`` converts each value"""
+    assert docopt_typed("Usage: prog <n:int>...", ["1", "2"]) == {"<n>": [1, 2]}
+
+
+def test_hint_belongs_to_the_whole_name() -> None:
+    """An option is not typed by a longer name that ends the same way"""
+    doc = "Usage: prog [options]\n\nOptions:\n  --files <src:path>  Files\n  -s <count:int>      Count"
+    args = docopt_typed(doc, ["--files", "x", "-s", "5"])
+
+    assert args == {"--files": Path("x"), "-s": 5}
+
+
+def test_neighbouring_hint_is_not_applied() -> None:
+    """Commands, flags and positionals ignore a ``<name:type>`` that follows them"""
+    args = docopt_typed("Usage: prog add --debug FILE <n:int>", ["add", "--debug", "7", "8"])
+
+    assert args == {"add": True, "--debug": True, "FILE": "7", "<n>": 8}
+    assert args["add"] is True

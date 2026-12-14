@@ -52,11 +52,21 @@ print(args.INPUT_FILE, type(args.INPUT_FILE))  # Positional argument converted t
 
 Running the script as `python myprogram.py --speed=60 --verbose=true --name=Bob input.txt` produces an already-typed result. Positional arguments are annotated by placing the type marker alongside the name (e.g. `INPUT_FILE <path>` in the `Arguments` section), while options continue to use the `--flag=<type>` pattern.
 
+To name a value as well as type it, write `<name:type>`. Options keep their own name, and positionals are stored without the type:
+
+```python
+args = docopt_typed("Usage: resize [--scale=<factor:float>] <width:int>", ["--scale=1.5", "640"])
+print(args["--scale"])  # 1.5
+print(args["<width>"])  # 640, also available as args.width
+```
+
+Repeated arguments (`...`) return a list with each value converted.
+
 ## Supported type hints
 
 The converter looks for the `<type>` token associated with each option or argument name and applies the matching callable:
 - `int`, `float`, `complex`
-- `bool`, `boolean` (accepts `true/false`, `1/0`, `yes/no`, `on/off` in any case)
+- `bool`, `boolean` (accepts `true/false`, `1/0`, `yes/no`, `on/off` in any case; anything else stays a string)
 - `str`, `string`, `text`
 - `json`, `dict`, `list` (parsed with `json.loads`)
 - `bytes` (UTF-8 encoding of the provided value)
