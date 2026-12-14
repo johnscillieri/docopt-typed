@@ -267,3 +267,38 @@ def test_neighbouring_hint_is_not_applied() -> None:
 
     assert args == {"add": True, "--debug": True, "FILE": "7", "<n>": 8}
     assert args["add"] is True
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        "Usage: prog <name> <path>",
+        "Usage:\n  prog <name> <path>\n  prog --version",
+        "Copy things.\n\nusage: prog <name> <path>\n\nArguments:\n  <name>\n  <path>  Where to put it",
+        """
+        Usage:
+            prog <name> <path>
+
+        Options:
+            --version  Show the version
+        """,
+    ],
+)
+def test_neighbouring_positional_is_not_a_hint(doc: str) -> None:
+    """A positional named like a type does not type the positional before it"""
+    args = docopt_typed(doc, ["5", "6"])
+
+    assert args["<name>"] == "5"
+    assert args["<path>"] == "6"
+
+
+def test_positional_hint_outside_usage() -> None:
+    """Positional hints are read from the sections around the usage"""
+    doc = "SRC <path> is copied.\n\nUsage: prog SRC <int>\n\nArguments:\n  <int> <int>  How many times"
+
+    assert docopt_typed(doc, ["a", "2"]) == {"SRC": Path("a"), "<int>": 2}
+
+
+def test_option_hint_in_usage() -> None:
+    """Option hints still count in the usage section"""
+    assert docopt_typed("Usage: prog --speed=<int> <path>", ["--speed=5", "x"]) == {"--speed": 5, "<path>": "x"}

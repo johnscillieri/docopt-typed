@@ -50,7 +50,7 @@ print(args.debug, type(args.debug))        # True <class 'bool'>
 print(args.INPUT_FILE, type(args.INPUT_FILE))  # Positional argument converted to Path
 ```
 
-Running the script as `python myprogram.py --speed=60 --verbose=true --name=Bob input.txt` produces an already-typed result. Positional arguments are annotated by placing the type marker alongside the name (e.g. `INPUT_FILE <path>` in the `Arguments` section), while options continue to use the `--flag=<type>` pattern.
+Running the script as `python myprogram.py --speed=60 --verbose=true --name=Bob input.txt` produces an already-typed result. Positional arguments are annotated by placing the type marker alongside the name (e.g. `INPUT_FILE <path>` in the `Arguments` section, not in the usage line, where `<path>` would be another argument), while options continue to use the `--flag=<type>` pattern.
 
 To name a value as well as type it, write `<name:type>`. Options keep their own name, and positionals are stored without the type:
 

@@ -22,6 +22,8 @@
   `<bool>` options into `True`.
 - Stop an option from taking its type from a longer option that ends the same way, such as `-s` from `--files <path>`.
 - Leave flags and commands as booleans when a type hint follows them.
+- Stop reading the next positional as a type: in `Usage: prog <name> <path>`, `<name>` used to become a `Path`. Positional
+  hints now count only outside the usage section, and on the same line as the name.
 
 ## 0.1.2 - 2026-08-04
 

@@ -61,6 +61,9 @@ _TYPE_MAP: dict[str, Callable[[str], Any]] = {
     "null": _to_none,  # alias for none
 }
 
+# The usage section as docopt-ng finds it: the line containing "usage:" and the indented lines after it
+_USAGE_SECTION = re.compile(r"^.*\busage:.*\n?(?:[ \t].*\n?)*", re.IGNORECASE | re.MULTILINE)
+
 
 # The signature mirrors `docopt.docopt` so this stays a drop-in replacement, which is why
 # `help` shadows a builtin and the booleans are positional.
@@ -107,15 +110,13 @@ def _resolve_hint(key: str, doc: str) -> tuple[str, Callable[[str], Any] | None]
     if own_hint and (converter := _TYPE_MAP.get(own_hint[2].lower())):
         return f"<{own_hint[1]}>", converter
 
-    # A hint follows a positional's name: INPUT_FILE <path>. A <name:type> there is another positional.
-    patterns = [r"\s* <(\w+)>"]
-    if key.startswith("-"):
-        # An option's hint is its argument: --speed=<int>, --speed <int>, or --speed=<mph:int>
-        patterns = [r"\s*=<(?:[^<>:]+:)?(\w+)>", r"\s* <(?:[^<>:]+:)?(\w+)>"]
-
-    for pattern in patterns:
+    # An option's hint is its argument, wherever that appears: --speed=<int> or --speed <mph:int>.
+    # A positional's hint follows its name in a description: INPUT_FILE <path>. In the usage
+    # section, whatever follows a positional is another positional.
+    text = doc if key.startswith("-") else _USAGE_SECTION.sub("\n", doc, count=1)
+    for separator in (r"[ \t]*=", r"[ \t]+"):
         # The lookbehind stops -s from matching the end of --files.
-        match = re.search(rf"(?<![\w-]){re.escape(key)}{pattern}", doc)
+        match = re.search(rf"(?<![\w-]){re.escape(key)}{separator}<(?:[^<>:]+:)?(\w+)>", text)
         if match:
             return key, _TYPE_MAP.get(match[1].lower())
     return key, None
