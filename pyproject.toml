@@ -1,6 +1,6 @@
 [project]
 name = "docopt-typed"
-version = "0.2.0"
+version = "0.3.0"
 description = "A lightweight helper around docopt-ng adding automatic type conversion"
 readme = "README.md"
 license = "MIT"

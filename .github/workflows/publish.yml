@@ -1,8 +1,11 @@
 name: Publish
 
+# Needs a trusted publisher on PyPI (workflow publish.yml, environment pypi). Until that exists,
+# releases are uploaded with `uv publish` and this runs only by hand from a version tag:
+#   gh workflow run publish.yml --ref v1.2.3
+# Afterwards, replace the trigger with `push: tags: ["v*"]` to publish each tag.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions: {}
 
